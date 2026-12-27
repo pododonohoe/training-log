@@ -22,6 +22,11 @@
 /* ---------------------------------------------------------------------
    CHANGELOG — one line per version: date, what changed. The date links
    back to the chat where it was decided. Newest first.
+   (app) 2026-12-27  App 3.2.0, programme unchanged (still v3.1). Current card
+                     stands out; pinned bar shows the exercise and next set;
+                     cards slide when reordered, done or skipped; scroll
+                     snapping off as a trial; notes export on one line;
+                     each day starts in the order it was last done.
    v3.1  2026-10-28  Ankle glides move into the warm-up (R 3×12–15,
                      L 1×12–15); the separate ankle card is gone from both
                      days. App 3.1.0 alongside: tab bar sits flush with the
