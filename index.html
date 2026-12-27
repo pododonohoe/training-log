@@ -267,10 +267,19 @@ var OK = PERR.length === 0;
 /* ================= storage ================= */
 function fresh() { return { version: 3, bodyweight: "", sessions: [], exportedUpto: null }; }
 function readJSON(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
-function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast("Couldn’t save — storage full or blocked"); } }
+function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { toast("Couldn’t save — storage full or blocked"); return false; } }
 var DATA = Object.assign(fresh(), readJSON(LS) || {});
 if (!Array.isArray(DATA.sessions)) DATA.sessions = [];
-function persist() { writeJSON(LS, DATA); }
+function persist() { return writeJSON(LS, DATA); }
+/* add a finished session; if the phone refuses the write, undo it and say so, so the caller keeps what was typed */
+function addSession(rec, showSaved) {
+  var was = DATA.savedState;
+  DATA.sessions.push(rec); if (showSaved) DATA.savedState = { id: rec.id };
+  if (persist()) return true;
+  DATA.sessions.pop(); if (was) DATA.savedState = was; else delete DATA.savedState;
+  alert("NOT SAVED. The phone refused to store this session, probably because storage is full. What you entered is still on screen. Go to History and tap Back up to Files, then come back and save again.");
+  return false;
+}
 
 /* sessions without an id get one below the current minimum (idempotent, from v2) */
 (function () {
@@ -841,7 +850,7 @@ function saveSession() {
     return it;
   });
   var rec = { id: Date.now(), v: 3, type: draft.type, date: draftDate(), snote: draft.snote || "", prog: P.version, bw: DATA.bodyweight || "", items: items };
-  DATA.sessions.push(rec); DATA.savedState = { id: rec.id }; persist();
+  if (!addSession(rec, true)) return;
   draft = null; localStorage.removeItem(DK);
   $("scroller").scrollTop = 0; render(); toast("Session saved");
 }
@@ -849,7 +858,7 @@ function saveRuckSession() {
   var r = ruck;
   if (!r.duration && !r.distance && !r.route) { toast("Add a route, duration or distance first"); return; }
   var rec = { id: Date.now(), type: "ruck", date: ruckDate(), route: r.route.trim(), load: r.load, duration: r.duration, distance: r.distance, elevation: r.elevation, hrAvg: r.hrAvg, hrMax: r.hrMax, feel: r.feel, note: r.note.trim() };
-  DATA.sessions.push(rec); DATA.savedState = { id: rec.id }; persist();
+  if (!addSession(rec, true)) return;
   ruck = blankRuck(); saveRuck(); $("scroller").scrollTop = 0; render(); toast("Ruck saved");
 }
 function startNew() {
@@ -900,11 +909,12 @@ function mergeRestore(text) {
   var add = d.sessions.filter(function (s) { return s && s.id != null && !have[s.id]; });
   if (!add.length) { toast("Nothing new — every session in that backup is already here"); return; }
   if (!confirm("Add " + add.length + " session" + (add.length === 1 ? "" : "s") + " from this backup? Nothing already here will change.")) return;
-  var wasEmpty = DATA.sessions.length === 0;
+  var wasEmpty = DATA.sessions.length === 0, before = Object.assign({}, DATA);
   DATA.sessions = DATA.sessions.concat(add).sort(function (a, b) { return a.id - b.id; });
   if (wasEmpty) { if (d.exportedUpto != null) DATA.exportedUpto = d.exportedUpto; if (d.bodyweight && !DATA.bodyweight) DATA.bodyweight = d.bodyweight; }
   if (DATA.exportedUpto == null) DATA.exportedUpto = DATA.sessions.reduce(function (m, s) { return s.id > m ? s.id : m; }, 0);
-  persist(); render(); toast("Added " + add.length + " session" + (add.length === 1 ? "" : "s"));
+  if (!persist()) { DATA = before; alert("NOT RESTORED. The phone refused to store the sessions, probably because storage is full. Nothing already here has changed."); return; }
+  render(); toast("Added " + add.length + " session" + (add.length === 1 ? "" : "s"));
 }
 
 /* ---- swap sheet ---- */
@@ -974,7 +984,8 @@ function saveExtra() {
   var dur = $("exDur").value, text = $("exText").value.trim();
   if (!extraState.cat && !dur && !text) { toast("Pick a category or describe what you did"); return; }
   var rec = { id: Date.now(), type: "extra", date: $("exDate").value || todayISO(), category: extraState.cat || "Other", duration: dur, hrAvg: $("exHrA").value, hrMax: $("exHrM").value, feel: extraState.feel, text: text };
-  DATA.sessions.push(rec); persist(); extraState = { cat: "", feel: "", date: "" }; tab = "history"; openHist = rec.id; $("scroller").scrollTop = 0; render(); toast("Extra session saved");
+  if (!addSession(rec)) return;
+  extraState = { cat: "", feel: "", date: "" }; tab = "history"; openHist = rec.id; $("scroller").scrollTop = 0; render(); toast("Extra session saved");
 }
 $("view").addEventListener("input", function (e) {
   var el = e.target;
