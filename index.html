@@ -36,8 +36,10 @@ html.short #toast{bottom:96px}
 #scroller{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;position:relative}
 #scroller.snap{scroll-snap-type:y proximity}
 #compact{position:absolute;left:0;right:0;top:var(--safe-t);height:52px;display:none;align-items:center;justify-content:center;
-  background:rgba(242,238,229,.97);border-bottom:1.5px solid var(--line);font-size:17px;font-weight:600;z-index:5}
+  background:rgba(242,238,229,.97);border-bottom:1.5px solid var(--line);padding:0 16px;font-size:17px;font-weight:600;z-index:5}
 #compact.show{display:flex}
+#compact .cn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#compact .cr{flex-shrink:0;white-space:pre}
 nav{flex-shrink:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;
   background:#fff;border-top:2px solid var(--line2);box-shadow:0 -6px 16px rgba(40,35,20,.07);
   padding:8px 12px calc(8px + var(--safe-b))}
@@ -69,11 +71,22 @@ h1{margin:0;font-size:34px;font-weight:700;letter-spacing:.2px;line-height:1.1}
 /* ---- cards ---- */
 .card{border:1.5px solid var(--line);border-radius:16px;background:var(--card);margin-bottom:10px}
 .card.open{border:2px solid var(--green);box-shadow:0 2px 10px rgba(62,107,44,.10)}
+/* the card being worked on: warm, green left edge; the rest sit back */
+#wlist > .card{background:#F8F5EE}
+#wlist > .card .cname{color:var(--ink2)}
+#wlist > .card.cur{background:#FFFBF0;border-left-width:6px;box-shadow:0 2px 10px rgba(62,107,44,.10)}
+#wlist > .card.cur .cname{color:var(--ink)}
+.card.cur.pulse{animation:pulse .6s ease-out 1}
+@keyframes pulse{from{box-shadow:0 0 0 0 rgba(62,107,44,.45)}to{box-shadow:0 0 0 10px rgba(62,107,44,0)}}
+/* only while moving (see flip) */
+#wlist > .card.lift{position:relative;z-index:3;box-shadow:0 8px 20px rgba(40,35,20,.22)}
+#wlist .fly{position:relative;z-index:3;background:var(--card);border-radius:12px;box-shadow:0 8px 20px rgba(40,35,20,.18)}
+.dlist.moving{overflow:visible}
 .card.open.snapme{scroll-snap-align:start;scroll-margin-top:62px}
 .chead{display:flex;align-items:flex-start;gap:10px;padding:14px 12px 12px 16px}
 .cinfo{flex:1;min-width:0}
 .cname{font-size:19px;font-weight:700;letter-spacing:-.2px}
-.card.open .cname{font-size:22px}
+.card.open .cname{font-size:28px;line-height:1.15;overflow-wrap:anywhere}
 .ctarget{font-size:16px;margin-top:3px;font-variant-numeric:tabular-nums}
 .clast{font-size:15px;color:var(--mut);margin-top:2px;font-variant-numeric:tabular-nums}
 .ccue{font-size:15px;color:var(--ink2);margin-top:8px;padding:9px 11px;border-radius:10px;background:var(--bg)}
@@ -91,7 +104,7 @@ h1{margin:0;font-size:34px;font-weight:700;letter-spacing:.2px;line-height:1.1}
 .flabel{font-size:13px;font-weight:600;color:var(--mut)}
 .weight{display:flex;align-items:baseline;justify-content:center;gap:5px;width:170px;height:58px;border-radius:12px;background:var(--fill);
   padding-top:12px;border:0}
-.weight input{width:70px;border:0;background:transparent;font-family:var(--num);font-size:28px;font-weight:700;text-align:right;padding:0;outline:none}
+.weight input{width:70px;border:0;background:transparent;font-family:var(--num);font-size:26px;font-weight:700;text-align:right;padding:0;outline:none}
 .weight span{font-size:16px;font-weight:600;color:var(--mut)}
 .weight:focus-within{background:#fff;box-shadow:inset 0 0 0 2.5px var(--green),0 0 0 4px var(--ring)}
 .sets{display:grid;gap:10px}
@@ -99,6 +112,8 @@ h1{margin:0;font-size:34px;font-weight:700;letter-spacing:.2px;line-height:1.1}
   font-family:var(--num);font-size:26px;font-weight:700;text-align:center;padding:0;font-variant-numeric:tabular-nums}
 .box::placeholder,.weight input::placeholder{color:#C7BFAE;font-weight:500}
 .box:focus{outline:none;background:#fff;box-shadow:inset 0 0 0 2.5px var(--green),0 0 0 4px var(--ring)}
+.box.filled{background:var(--tint);color:var(--green-d);box-shadow:inset 0 0 0 1.5px #7F9F6C}
+.box.filled:focus{background:var(--tint);box-shadow:inset 0 0 0 2.5px var(--green),0 0 0 4px var(--ring)}
 .setlab{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--mut);text-align:center}
 .rirbox{width:76px}
 .area{width:100%;min-height:84px;border:0;border-radius:12px;background:var(--bg);box-shadow:inset 0 0 0 1.5px var(--line);
@@ -115,7 +130,8 @@ h1{margin:0;font-size:34px;font-weight:700;letter-spacing:.2px;line-height:1.1}
 .pill:active{background:#ECE7DB}
 .pill.has{border:2px solid var(--green);background:var(--tint);color:var(--green-d);font-weight:700}
 .go{height:46px;padding:0 26px;margin-left:8px;border:0;border-radius:23px;background:var(--green);color:#fff;font-size:17px;font-weight:600}
-.go:active{background:var(--green-d)}
+.go:active,.go.held{background:var(--green-d)}
+.go.held{display:inline-flex;align-items:center;gap:6px}
 
 /* ---- done list ---- */
 .dlist{border:1.5px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden;margin-bottom:10px}
@@ -208,9 +224,11 @@ details.more[open] summary::after{transform:rotate(45deg)}
 <script src="programme.js"></script>
 <script>
 "use strict";
-var BUILD = "3.1.2", APP_SCHEMA = 3;
+var BUILD = "3.2.0", APP_SCHEMA = 3;
 var LS = "tl_data_v1", DK = "tl_draft_v3", RK = "tl_ruck_v3", MK = "tl_mode_v3";
 var P = window.PROGRAMME || null;
+var SNAP = false; /* scroll snapping: off as a trial from 3.2.0 — set true to restore */
+var TYPING = ' autocorrect="on" autocapitalize="sentences" spellcheck="true"'; /* every free-text box */
 
 /* ================= programme check ================= */
 function validateProgramme(p) {
@@ -411,17 +429,19 @@ var ICON = {
   down: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3F473F" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
   tick: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#3E6B2C"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   skip: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="#8A8F86" stroke-width="2"/><path d="M8 12h8" stroke="#5E655D" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  heldtick: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>',
   smalltick: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2F5722" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>'
 };
 
 function render() {
+  dropHold(); deferMove = false;
   document.querySelectorAll("nav button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-tab") === tab); });
   $("hdr").innerHTML = headerHTML();
   if (!OK) $("view").innerHTML = errorHTML();
   else if (tab === "workout") $("view").innerHTML = DATA.savedState ? savedHTML() : mode === "ruck" ? ruckHTML() : workoutHTML();
   else if (tab === "extra") $("view").innerHTML = extraHTML();
   else $("view").innerHTML = historyHTML();
-  $("compact").textContent = compactText();
+  $("compact").innerHTML = compactHTML();
   observeTitle();
   afterRender();
 }
@@ -432,6 +452,14 @@ function compactText() {
   if (DATA.savedState) return "Saved";
   var date = mode === "ruck" ? ruckDate() : draftDate();
   return (mode === "ruck" ? "Ruck" : "Day " + mode) + " · " + fmtDate(date);
+}
+/* pinned bar: the open exercise and its next empty set, else the day and date */
+function compactHTML() {
+  var it = tab === "workout" && OK && !DATA.savedState && mode !== "ruck" && draft.open ? draft.items[draft.open] : null;
+  if (!it) return '<span class="cn">' + esc(compactText()) + '</span>';
+  var rest = "";
+  if (it.input !== "text") { var n = it.sets.length, i = it.sets.indexOf(""); rest = i < 0 ? " · " + n + " of " + n + " sets" : " · set " + (i + 1) + " of " + n; }
+  return '<span class="cn">' + esc(it.name) + '</span><span class="cr">' + rest + '</span>';
 }
 function headerHTML() {
   if (tab !== "workout" || !OK) return '<div class="hdr"><h1 id="bigTitle">' + (tab === "extra" ? "Extra" : tab === "history" ? "History" : "Workout") + '</h1></div>';
@@ -455,6 +483,11 @@ function errorHTML() {
 }
 /* ---- workout ---- */
 function workoutHTML() {
+  return '<div id="wlist">' + listHTML() + '</div>'
+    + '<div class="sect">Session note</div><textarea class="area" id="snote"' + TYPING + ' placeholder="Anything about the day — sleep, gym, how it felt">' + esc(draft.snote) + '</textarea>'
+    + '<button class="big" data-act="save">Save session</button>';
+}
+function listHTML() {
   var h = "";
   if (draft.todo.length) {
     h += '<div class="sect">To do</div>';
@@ -465,13 +498,11 @@ function workoutHTML() {
     draft.done.forEach(function (k, i) { h += draft.open === k ? cardHTML(k, "done", i, draft.done.length) : doneRowHTML(k); });
     h += '</div>';
   }
-  h += '<div class="sect">Session note</div><textarea class="area" id="snote" placeholder="Anything about the day — sleep, gym, how it felt">' + esc(draft.snote) + '</textarea>';
-  h += '<button class="big" data-act="save">Save session</button>';
   return h;
 }
 function doneRowHTML(k) {
   var it = draft.items[k], v = itemView(it), sk = it.status === "skipped";
-  return '<button class="drow' + (sk ? " sk" : "") + '" data-act="open" data-k="' + k + '">' + (sk ? ICON.skip : ICON.tick)
+  return '<button class="drow' + (sk ? " sk" : "") + '" data-fk="' + k + '" data-act="open" data-k="' + k + '">' + (sk ? ICON.skip : ICON.tick)
     + '<span class="dn">' + esc(it.name) + '</span>' + (sk ? '<span class="tag">Skipped</span>' : '<span class="ds">' + esc(v.summary || "—") + '</span>') + '</button>';
 }
 function cardHTML(k, where, idx, n) {
@@ -482,18 +513,18 @@ function cardHTML(k, where, idx, n) {
     + '<button data-act="down" data-k="' + k + '" aria-label="Move down"' + (idx === n - 1 ? " disabled" : "") + '>' + ICON.down + '</button></div>';
   var nameHTML = esc(it.name) + (it.swapped ? ' <span style="font-weight:500;color:var(--mut);font-size:15px">(for ' + esc(it.base) + ')</span>' : "");
   if (!open) {
-    return '<div class="card" data-card="' + k + '"><div class="chead"><button class="tapzone cinfo" data-act="open" data-k="' + k + '"><div class="cname">' + nameHTML + '</div>'
+    return '<div class="card" data-fk="' + k + '" data-card="' + k + '"><div class="chead"><button class="tapzone cinfo" data-act="open" data-k="' + k + '"><div class="cname">' + nameHTML + '</div>'
       + (tgt ? '<div class="clast">' + esc(tgt) + '</div>' : "") + '</button>' + arrows + '</div></div>';
   }
-  var snapCls = where === "todo" ? " snapme" : "";
-  var h = '<div class="card open' + snapCls + '" data-card="' + k + '"><div class="chead"><button class="tapzone cinfo" data-act="cue" data-k="' + k + '" aria-expanded="' + (!!it.cueOpen) + '">'
+  var snapCls = where === "todo" ? " snapme cur" : "";
+  var h = '<div class="card open' + snapCls + '" data-fk="' + k + '" data-card="' + k + '"><div class="chead"><button class="tapzone cinfo" data-act="cue" data-k="' + k + '" aria-expanded="' + (!!it.cueOpen) + '">'
     + '<div class="cname">' + nameHTML + '</div>'
     + (tgt ? '<div class="ctarget">' + esc(tgt) + '</div>' : "")
     + (last ? '<div class="clast">Last ' + esc(last) + '</div>' : (it.input === "text" ? "" : '<div class="clast">No history yet</div>'))
     + (it.cueOpen && en.cue && it.input !== "text" ? '<div class="ccue">' + esc(en.cue) + '</div>' : "")
     + '</button>' + arrows + '</div><div class="rule in"></div><div class="cbody">';
   if (it.input === "text") {
-    h += '<textarea class="area" data-k="' + k + '" data-f="text" placeholder="' + esc(en.cue || "What you did") + '">' + esc(it.text) + '</textarea>';
+    h += '<textarea class="area" data-k="' + k + '" data-f="text"' + TYPING + ' placeholder="' + esc(en.cue || "What you did") + '">' + esc(it.text) + '</textarea>';
   } else {
     if (it.loadType === "kg" || it.loadType === "kg/hand" || it.loadType === "bw+") {
       var unit = it.loadType === "kg/hand" ? "kg/hand" : "kg", lab = it.loadType === "bw+" ? "Added weight (optional)" : "Weight";
@@ -505,14 +536,14 @@ function cardHTML(k, where, idx, n) {
     var tph = /^\d+$/.test(en.target) ? en.target : "";
     h += '<div class="frow"><div class="flabel">' + setsLab + '</div><div class="sets" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">';
     it.sets.forEach(function (val, i) {
-      var box = '<input class="box" data-k="' + k + '" data-f="set" data-i="' + i + '" inputmode="numeric" enterkeyhint="next" aria-label="Set ' + (i + 1) + '" value="' + esc(val) + '" placeholder="' + esc(tph) + '">';
+      var box = '<input class="box' + (val !== "" ? " filled" : "") + '" data-k="' + k + '" data-f="set" data-i="' + i + '" inputmode="numeric" enterkeyhint="next" aria-label="Set ' + (i + 1) + '" value="' + esc(val) + '" placeholder="' + esc(tph) + '">';
       h += it.setLabels ? '<label class="setlab">' + esc(it.setLabels[i]) + box + '</label>' : box;
     });
     h += '</div></div>';
-    if (d && d.rir) h += '<div class="frow"><div class="flabel">RIR, last set</div><input class="box rirbox" data-k="' + k + '" data-f="rir" inputmode="numeric" enterkeyhint="done" aria-label="Reps in reserve" value="' + esc(it.rir) + '" placeholder="–"></div>';
+    if (d && d.rir) h += '<div class="frow"><div class="flabel">RIR, last set</div><input class="box rirbox' + (it.rir !== "" ? " filled" : "") + '" data-k="' + k + '" data-f="rir" inputmode="numeric" enterkeyhint="done" aria-label="Reps in reserve" value="' + esc(it.rir) + '" placeholder="–"></div>';
   }
   h += '</div>';
-  if (it.input !== "text" && (it.noteOpen || it.note)) h += '<div class="notebox"><textarea class="area" data-k="' + k + '" data-f="note" placeholder="Note for this exercise">' + esc(it.note) + '</textarea></div>';
+  if (it.input !== "text" && (it.noteOpen || it.note)) h += '<div class="notebox"><textarea class="area" data-k="' + k + '" data-f="note"' + TYPING + ' placeholder="Note for this exercise">' + esc(it.note) + '</textarea></div>';
   h += '<div class="rule"></div><div class="cfoot">';
   if (where === "todo") {
     if (it.input !== "text") h += '<button class="tbtn" data-act="swap" data-k="' + k + '">Swap</button>';
@@ -536,7 +567,7 @@ function ruckHTML() {
     + f("distance", "Distance, km", "5.0", true, "decimal") + f("elevation", "Elevation, m", "90", true)
     + f("hrAvg", "HR average", "130", true) + f("hrMax", "HR max", "165", true) + '</div>'
     + '<div class="field" style="margin-bottom:12px">How it felt<div class="chips">' + ["Easy", "Moderate", "Hard"].map(function (x) { return '<button data-act="feel" data-v="' + x + '" class="' + (ruck.feel === x ? "on" : "") + '">' + x + '</button>'; }).join("") + '</div></div>'
-    + '<label class="field" style="margin-bottom:0">Note<textarea class="area" data-r="note" placeholder="Terrain, conditions, anything else">' + esc(ruck.note) + '</textarea></label></div>'
+    + '<label class="field" style="margin-bottom:0">Note<textarea class="area" data-r="note"' + TYPING + ' placeholder="Terrain, conditions, anything else">' + esc(ruck.note) + '</textarea></label></div>'
     + '<button class="big" data-act="saveruck">Save ruck</button>';
 }
 
@@ -575,7 +606,7 @@ function extraHTML() {
     + '<label class="field">HR average<input class="txt num" id="exHrA" inputmode="numeric" placeholder="128"></label>'
     + '<label class="field">HR max<input class="txt num" id="exHrM" inputmode="numeric" placeholder="150"></label></div>'
     + '<div class="field">How it felt<div class="chips">' + ["Easy", "Moderate", "Hard"].map(function (x) { return '<button data-act="xfeel" data-v="' + x + '" class="' + (extraState.feel === x ? "on" : "") + '">' + x + '</button>'; }).join("") + '</div></div>'
-    + '<label class="field" style="margin-bottom:0">What you did<textarea class="area" id="exText" style="min-height:140px" placeholder="Exercises, sets, loads, times — numbers help"></textarea></label></div>'
+    + '<label class="field" style="margin-bottom:0">What you did<textarea class="area" id="exText"' + TYPING + ' style="min-height:140px" placeholder="Exercises, sets, loads, times — numbers help"></textarea></label></div>'
     + '<button class="big" data-act="saveextra">Save extra session</button>';
 }
 
@@ -653,6 +684,8 @@ function detailHTML(s) {
 }
 
 /* ================= export (format unchanged from v2) ================= */
+/* free text on one line: line breaks become " / ", blank lines go. Export only. */
+function oneRow(s) { return (s == null ? "" : String(s)).split(/[\r\n\u2028\u2029]+/).map(function (x) { return x.trim(); }).filter(Boolean).join(" / "); }
 function buildText(list) {
   var L = ["=== TRAINING LOG ==="];
   L.push("program: " + (P ? P.version : "?") + "  ·  units: kg  ·  exported: " + new Date().toLocaleDateString("en-GB"));
@@ -663,9 +696,9 @@ function buildText(list) {
   list.forEach(function (s) {
     if (s.type === "A" || s.type === "B") {
       var hdr = "[" + s.date + "] Day " + s.type; if (s.prog) hdr += "  ·  prog:" + s.prog; if (s.bw) hdr += "  ·  BW:" + s.bw + "kg";
-      L.push(hdr); if (s.snote) L.push("  session-note: " + s.snote);
+      L.push(hdr); var sn = oneRow(s.snote); if (sn) L.push("  session-note: " + sn);
       s.items.forEach(function (it) {
-        var v = itemView(it);
+        var v = itemView(it); v.text = oneRow(v.text); v.note = oneRow(v.note);
         if (v.isText) {
           if (!v.text && !v.note && v.status !== "skipped" && v.status !== "done") return;
           var wl = "  - [" + v.key + "] " + v.name; if (v.status === "skipped") wl += " | status: skipped"; else if (v.text) wl += ": " + v.text;
@@ -676,23 +709,23 @@ function buildText(list) {
         var line = "  - [" + v.key + "] " + nm + " | status: " + (v.status || "logged");
         if (v.status === "skipped") { if (v.note) line += " | note: " + v.note; L.push(line); return; }
         if (v.goal) line += " | goal: " + v.goal;
-        line += " | actual: " + (v.actual.length ? v.actual.join(", ") : "—");
+        line += " | actual: " + (v.actual.length ? oneRow(v.actual.join(", ")) : "—");
         if (v.rir !== "") line += " | RIR: " + v.rir;
         if (v.note) line += " | note: " + v.note;
         L.push(line);
       });
     } else if (s.type === "ruck") {
-      var b = []; if (s.route) b.push("route:" + s.route); if (s.load) b.push("load:" + s.load + "kg"); if (s.duration) b.push("duration:" + s.duration + "min");
+      var b = []; var rt = oneRow(s.route), rn = oneRow(s.note); if (rt) b.push("route:" + rt); if (s.load) b.push("load:" + s.load + "kg"); if (s.duration) b.push("duration:" + s.duration + "min");
       if (s.distance) b.push("distance:" + s.distance + "km"); var p = pace(s); if (p) b.push("pace:" + p + "/km"); if (s.elevation) b.push("elevation:" + s.elevation + "m");
       if (s.hrAvg) b.push("HRavg:" + s.hrAvg); if (s.hrMax) b.push("HRmax:" + s.hrMax); if (s.feel) b.push("feel:" + s.feel);
-      L.push("[" + s.date + "] RUCK | " + b.join(" · ") + (s.note ? " | " + s.note : ""));
+      L.push("[" + s.date + "] RUCK | " + b.join(" · ") + (rn ? " | " + rn : ""));
     } else if (s.type === "extra") {
       var x = "[" + s.date + "] EXTRA · " + s.category, bits = [];
       if (s.duration) bits.push("duration:" + s.duration + "min"); if (s.hrAvg) bits.push("HRavg:" + s.hrAvg); if (s.hrMax) bits.push("HRmax:" + s.hrMax); if (s.feel) bits.push("feel:" + s.feel);
-      if (bits.length) x += " | " + bits.join(" · "); if (s.text) x += " | " + s.text; L.push(x);
+      if (bits.length) x += " | " + bits.join(" · "); var xt = oneRow(s.text); if (xt) x += " | " + xt; L.push(x);
     } else if (s.type === "aerobic") {
-      L.push("[" + s.date + "] Easy: " + s.modality + " " + (s.duration || "?") + " min" + (s.feel ? " — " + s.feel : "") + (s.note ? " — " + s.note : ""));
-    } else L.push("[" + s.date + "] Other (" + (s.tag || "") + "): " + (s.text || ""));
+      var an = oneRow(s.note); L.push("[" + s.date + "] Easy: " + oneRow(s.modality) + " " + (s.duration || "?") + " min" + (s.feel ? " — " + s.feel : "") + (an ? " — " + an : ""));
+    } else L.push("[" + s.date + "] Other (" + oneRow(s.tag) + "): " + oneRow(s.text));
     L.push("");
   });
   return L.join("\n");
@@ -700,17 +733,88 @@ function buildText(list) {
 
 /* ================= actions ================= */
 function moveIn(list, k, dir) { var i = list.indexOf(k), j = i + dir; if (i < 0 || j < 0 || j >= list.length) return; list[i] = list[j]; list[j] = k; }
-function finish(k, status) {
+function finish(k, status, btn) {
+  if (draft.done.indexOf(k) >= 0) { if (deferMove) moveRender({ glide: "next" }); return; }
+  if (Date.now() - lastFinish < 350) return; /* second half of a double tap, now over the next card */
   var it = draft.items[k]; it.status = status; it.doneAt = Date.now(); it.noteOpen = false; it.cueOpen = false;
   if (status === "done" && !draft.dateBy) { draft.date = todayISO(); draft.dateBy = "done"; }
-  draft.todo = draft.todo.filter(function (x) { return x !== k; }); if (draft.done.indexOf(k) < 0) draft.done.push(k);
-  draft.open = draft.todo[0] || null; saveDraft(); render(); alignOpen();
+  draft.todo = draft.todo.filter(function (x) { return x !== k; }); draft.done.push(k);
+  draft.open = draft.todo[0] || null; saveDraft();
+  if (status === "done" && motionOK()) {
+    btn.classList.add("held"); btn.innerHTML = ICON.heldtick + "Done";
+    hold = { btn: btn, focus: document.activeElement, t: setTimeout(endHold, 400) };
+  } else { lastFinish = Date.now(); moveRender({ glide: "next" }); }
 }
-function alignOpen() {
-  var c = document.querySelector(".card.open.snapme"); if (!c) return;
-  var sc = $("scroller"), target = c.offsetTop - 62;
-  if (sc.scrollTop > 40 && Math.abs(sc.scrollTop - target) > 8) sc.scrollTop = Math.max(0, target);
+
+/* ---- movement: the list is rebuilt, then each card slides from where it was ----
+   State is always saved before anything moves. Only #wlist is rebuilt, so the session
+   note and date keep their focus. */
+var hold = null, deferMove = false, lastFinish = 0, glideRAF = 0;
+function motionOK() { return !matchMedia("(prefers-reduced-motion: reduce)").matches; }
+function dropHold() { if (hold) { clearTimeout(hold.t); hold = null; lastFinish = Date.now(); } }
+function endHold() {
+  if (!hold) return;
+  var was = hold.focus, a = document.activeElement; dropHold();
+  /* tapped into (or still typing in) a box on the finished card: move it once they leave */
+  if (isField(a) && a !== was && $("wlist").contains(a)) { deferMove = true; return; }
+  moveRender({ glide: "next" });
 }
+function renderList() {
+  $("wlist").innerHTML = listHTML(); $("compact").innerHTML = compactHTML();
+  var d = $("dateIn"); if (d.value !== draftDate() && document.activeElement !== d) { $("hdr").innerHTML = headerHTML(); observeTitle(); }
+  afterRender();
+}
+/* o.lift: key being reordered. o.glide: "open" = always bring the open card up, "next" = only if already scrolled */
+function moveRender(o) {
+  dropHold(); deferMove = false; cancelGlide();
+  var anim = motionOK(), before = {};
+  if (anim) document.querySelectorAll("#wlist [data-fk]").forEach(function (el) { before[el.getAttribute("data-fk")] = { top: el.getBoundingClientRect().top, card: el.classList.contains("card") }; });
+  renderList();
+  if (anim) flip(before, o.lift);
+  if (o.glide) glideToOpen(o.glide, anim);
+}
+function flip(before, lift) {
+  document.querySelectorAll("#wlist [data-fk]").forEach(function (el) {
+    var k = el.getAttribute("data-fk"), b = before[k]; if (!b || !el.animate) return;
+    var dy = b.top - el.getBoundingClientRect().top; if (Math.abs(dy) < 1) return;
+    var cls = k === lift ? "lift" : b.card && el.classList.contains("drow") ? "fly" : "", box = cls ? el.closest(".dlist") : null;
+    var frames = [{ transform: "translateY(" + dy + "px)" }, { transform: "none" }];
+    if (cls === "lift") frames.splice(1, 0, { transform: "translateY(" + dy / 2 + "px) scale(1.02)" });
+    if (cls) el.classList.add(cls); if (box) box.classList.add("moving");
+    el.animate(frames, { duration: 250, easing: "ease-out" }).onfinish = function () { if (cls) el.classList.remove(cls); if (box) box.classList.remove("moving"); };
+  });
+}
+function cancelGlide() { if (glideRAF) { cancelAnimationFrame(glideRAF); glideRAF = 0; } }
+function glideToOpen(how, anim) {
+  var c = document.querySelector("#wlist > .card.cur"), sc = $("scroller"); if (!c || isField(document.activeElement)) return;
+  function pulse() { if (anim) c.classList.add("pulse"); }
+  var from = sc.scrollTop, max = $("hdr").offsetHeight + $("view").offsetHeight - sc.clientHeight;
+  var d = Math.max(0, Math.min(c.offsetTop - 62, max)) - from;
+  if (Math.abs(d) <= 8 || (how === "next" && from <= 40)) return pulse();
+  if (!anim) { sc.scrollTop = from + d; return; }
+  var t0 = performance.now(), dur = Math.min(280, 140 + Math.abs(d) / 4);
+  glideRAF = requestAnimationFrame(function step(now) {
+    var q = Math.max(0, Math.min(1, (now - t0) / dur)); sc.scrollTop = from + d * (1 - Math.pow(1 - q, 3));
+    if (q < 1) glideRAF = requestAnimationFrame(step); else { glideRAF = 0; pulse(); }
+  });
+}
+["touchstart", "pointerdown", "wheel"].forEach(function (n) { document.addEventListener(n, cancelGlide, { passive: true, capture: true }); });
+/* A tap during the hold: freeze the timer while the finger is down so nothing shifts under it,
+   then on release finish the move and pass the tap to the same control in the rebuilt list. */
+document.addEventListener("pointerdown", function (e) { if (hold && !hold.btn.contains(e.target)) { clearTimeout(hold.t); hold.down = true; } }, true);
+document.addEventListener("pointerup", function () { if (hold && hold.down) hold.t = setTimeout(endHold, 60); }, true);
+document.addEventListener("pointercancel", endHold, true);
+document.addEventListener("click", function (e) {
+  if (!hold) return;
+  if (hold.btn.contains(e.target)) { e.stopPropagation(); return; }
+  var b = e.target.closest("#wlist [data-act]"); endHold(); if (!b) return;
+  e.stopPropagation();
+  var el = document.querySelector('#wlist [data-act="' + b.getAttribute("data-act") + '"][data-k="' + b.getAttribute("data-k") + '"]'); if (el) el.click();
+}, true);
+document.addEventListener("focusin", function (e) { if (isField(e.target)) endHold(); });
+document.addEventListener("focusout", function () {
+  if (deferMove) setTimeout(function () { var a = document.activeElement; if (deferMove && !(isField(a) && $("wlist").contains(a))) moveRender({ glide: "next" }); }, 0);
+});
 function saveSession() {
   var marked = draft.done.length;
   if (!marked) { toast("Mark at least one exercise Done or Skip first"); return; }
@@ -818,13 +922,13 @@ $("scrim").addEventListener("click", function (e) { if (e.target === $("scrim"))
 $("view").addEventListener("click", function (e) {
   var b = e.target.closest("[data-act]"); if (!b || b.disabled) return;
   var a = b.getAttribute("data-act"), k = b.getAttribute("data-k");
-  if (a === "open") { draft.open = k; saveDraft(); render(); var c = document.querySelector('[data-card="' + k + '"]'); if (c && draft.todo.indexOf(k) >= 0) $("scroller").scrollTop = Math.max(0, c.offsetTop - 62); }
+  if (a === "open") { draft.open = k; saveDraft(); moveRender({ glide: draft.todo.indexOf(k) >= 0 ? "open" : "" }); }
   else if (a === "cue") { draft.items[k].cueOpen = !draft.items[k].cueOpen; render(); }
-  else if (a === "up" || a === "down") { var list = draft.todo.indexOf(k) >= 0 ? draft.todo : draft.done; moveIn(list, k, a === "up" ? -1 : 1); saveDraft(); render(); }
-  else if (a === "done") finish(k, "done");
+  else if (a === "up" || a === "down") { var list = draft.todo.indexOf(k) >= 0 ? draft.todo : draft.done; moveIn(list, k, a === "up" ? -1 : 1); saveDraft(); moveRender({ lift: k }); }
+  else if (a === "done") finish(k, "done", b);
   else if (a === "skip") finish(k, "skipped");
-  else if (a === "undo") { var it = draft.items[k]; it.status = "todo"; it.doneAt = null; draft.done = draft.done.filter(function (x) { return x !== k; }); draft.todo.unshift(k); draft.open = k; saveDraft(); render(); $("scroller").scrollTop = 0; }
-  else if (a === "close") { draft.open = draft.todo[0] || null; saveDraft(); render(); }
+  else if (a === "undo") { var it = draft.items[k]; it.status = "todo"; it.doneAt = null; draft.done = draft.done.filter(function (x) { return x !== k; }); draft.todo.unshift(k); draft.open = k; saveDraft(); moveRender({ glide: "open" }); }
+  else if (a === "close") { draft.open = draft.todo[0] || null; saveDraft(); moveRender({}); }
   else if (a === "note") { var it2 = draft.items[k]; it2.noteOpen = true; render(); var t = document.querySelector('[data-f="note"][data-k="' + k + '"]'); if (t) t.focus(); }
   else if (a === "swap") openSwap(k);
   else if (a === "save") saveSession();
@@ -869,11 +973,14 @@ $("view").addEventListener("input", function (e) {
   var r = el.getAttribute("data-r"); if (r) { ruck[r] = el.value; saveRuck(); return; }
   var k = el.getAttribute("data-k"), f = el.getAttribute("data-f"); if (!k || !f || !draft) return;
   var it = draft.items[k];
+  if (hold) hold.focus = null; /* still typing: the finished card waits */
   if (f === "set") it.sets[Number(el.getAttribute("data-i"))] = el.value.trim();
   else if (f === "load") it.load = el.value.trim();
   else if (f === "rir") it.rir = el.value.trim();
   else if (f === "text") it.text = el.value;
   else if (f === "note") { it.note = el.value; var nb = $("nb-" + k); if (nb) { var has = !!it.note.trim(); nb.classList.toggle("has", has); nb.innerHTML = (has ? ICON.smalltick : "") + "Note"; } }
+  if (f === "set" || f === "rir") el.classList.toggle("filled", el.value.trim() !== "");
+  if (f === "set" && !hold && !deferMove) $("compact").innerHTML = compactHTML();
   saveDraft();
 });
 $("view").addEventListener("change", function (e) {
@@ -921,7 +1028,7 @@ document.addEventListener("focusout", function () {
     if (window.scrollY || document.documentElement.scrollTop) window.scrollTo(0, 0);
   }, 120);
 });
-function snapAllowed() { return OK && tab === "workout" && !DATA.savedState && mode !== "ruck" && !!document.querySelector(".card.open.snapme"); }
+function snapAllowed() { return SNAP && OK && tab === "workout" && !DATA.savedState && mode !== "ruck" && !!document.querySelector(".card.open.snapme"); }
 function afterRender() { if (!isField(document.activeElement)) $("scroller").classList.toggle("snap", snapAllowed()); }
 /* Enter on the number pad moves to the next box in the same card */
 document.addEventListener("keydown", function (e) {
