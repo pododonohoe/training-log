@@ -379,10 +379,20 @@ function newItem(en) {
   return { key: en.key, name: d.name, base: d.name, swapped: false, status: "todo", input: d.input, loadType: d.load, side: d.side || "",
     setLabels: d.setLabels || null, sets: new Array(en.sets).fill(""), load: "", rir: "", text: "", note: "", noteOpen: false, doneAt: null };
 }
+/* start in the order the last session of this day was done: warm-up first, and anything
+   that session didn't have goes after its neighbour in the programme */
+function startOrder(type) {
+  var keys = P.days[type].list.map(function (x) { return x.key; }), last = null, i;
+  for (i = DATA.sessions.length - 1; i >= 0 && !last; i--) if (DATA.sessions[i].type === type) last = DATA.sessions[i];
+  if (!last) return keys;
+  var out = last.items.map(function (it) { return it.key; }).filter(function (k, n, a) { return keys.indexOf(k) >= 0 && lib(k).input !== "text" && a.indexOf(k) === n; });
+  keys.forEach(function (k, n) { if (out.indexOf(k) < 0) out.splice(n ? out.indexOf(keys[n - 1]) + 1 : 0, 0, k); });
+  return out;
+}
 function newDraft(type) {
-  var ents = dayEntries(type), items = {};
+  var ents = dayEntries(type), items = {}, order = startOrder(type);
   ents.forEach(function (en) { items[en.key] = newItem(en); });
-  return { v: 3, type: type, date: todayISO(), dateBy: "", snote: "", items: items, todo: ents.map(function (e) { return e.key; }), done: [], open: ents[0].key };
+  return { v: 3, type: type, date: todayISO(), dateBy: "", snote: "", items: items, todo: order, done: [], open: order[0], ord: 1 };
 }
 /* The session date stays "today" until it's fixed: by the first Done (dateBy "done")
    or by editing it (dateBy "user"). Before v3.1 it was fixed when the draft was made. */
@@ -418,6 +428,7 @@ if (OK) {
   if (mode !== "A" && mode !== "B" && mode !== "ruck") mode = draft ? draft.type : nextUp();
   if (!draft && mode !== "ruck") draft = newDraft(mode);
   if (!draft) draft = newDraft(nextUp());
+  if (!draft.ord) { if (!draftTouched(draft)) { draft.todo = startOrder(draft.type); draft.open = draft.todo[0]; } draft.ord = 1; } /* unused draft from before 3.2.0 */
   if (mode !== "ruck") mode = draft.type;
   if (!ruck) ruck = blankRuck();
 }
