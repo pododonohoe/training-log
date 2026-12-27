@@ -268,9 +268,30 @@ var OK = PERR.length === 0;
 function fresh() { return { version: 3, bodyweight: "", sessions: [], exportedUpto: null }; }
 function readJSON(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
 function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { toast("Couldn’t save — storage full or blocked"); return false; } }
-var DATA = Object.assign(fresh(), readJSON(LS) || {});
+/* A log that is there but can't be read is never written over: LOGBAD holds its raw text,
+   persist() refuses, and every tab shows badLogHTML() until it's restored or set aside. */
+var LOGBAD = null, ASIDE = "tl_data_damaged_";
+function readLog() {
+  var raw = null, d;
+  try { raw = localStorage.getItem(LS); if (raw === null) return {}; d = JSON.parse(raw); } catch (e) { d = null; }
+  var ok = d && typeof d === "object" && (d.sessions === undefined || (Array.isArray(d.sessions) && d.sessions.every(function (s) { return s && typeof s === "object" && ((s.type !== "A" && s.type !== "B") || Array.isArray(s.items)); })));
+  if (!ok) LOGBAD = { raw: raw || "" };
+  return ok ? d : {};
+}
+var DATA = Object.assign(fresh(), readLog());
 if (!Array.isArray(DATA.sessions)) DATA.sessions = [];
-function persist() { return writeJSON(LS, DATA); }
+function persist() { return LOGBAD ? false : writeJSON(LS, DATA); }
+/* move the damaged log to its own key (moved, not copied, so it fits when storage is nearly full) */
+function setAside() {
+  var bad = LOGBAD; bad.key = ASIDE + Date.now();
+  try { localStorage.removeItem(LS); if (bad.raw) localStorage.setItem(bad.key, bad.raw); LOGBAD = null; return true; }
+  catch (e) { putBack(bad); return false; }
+}
+function putBack(bad) { try { localStorage.removeItem(bad.key); if (bad.raw) localStorage.setItem(LS, bad.raw); } catch (e) {} LOGBAD = bad; }
+function damagedText() {
+  if (LOGBAD) return LOGBAD.raw;
+  try { var k = Object.keys(localStorage).filter(function (x) { return x.indexOf(ASIDE) === 0; }).sort().pop(); return k ? localStorage.getItem(k) : ""; } catch (e) { return ""; }
+}
 /* add a finished session; if the phone refuses the write, undo it and say so, so the caller keeps what was typed */
 function addSession(rec, showSaved) {
   var was = DATA.savedState;
@@ -291,7 +312,7 @@ function addSession(rec, showSaved) {
   persist();
 })();
 /* one-time v3 setup: bodyweight to 90 kg (Neko, Oct 2026). Sessions untouched. */
-if (!DATA.v3) { DATA.v3 = true; DATA.version = 3; DATA.bodyweight = "90"; persist(); }
+if (!DATA.v3) { DATA.v3 = true; DATA.version = 3; if (!LOGBAD) DATA.bodyweight = "90"; persist(); }
 if ("storage" in navigator && navigator.storage.persist) { try { navigator.storage.persist(); } catch (e) {} }
 
 /* ================= helpers ================= */
@@ -457,7 +478,8 @@ function render() {
   dropHold(); deferMove = false;
   document.querySelectorAll("nav button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-tab") === tab); });
   $("hdr").innerHTML = headerHTML();
-  if (!OK) $("view").innerHTML = errorHTML();
+  if (LOGBAD) $("view").innerHTML = badLogHTML();
+  else if (!OK) $("view").innerHTML = errorHTML();
   else if (tab === "workout") $("view").innerHTML = DATA.savedState ? savedHTML() : mode === "ruck" ? ruckHTML() : workoutHTML();
   else if (tab === "extra") $("view").innerHTML = extraHTML();
   else $("view").innerHTML = historyHTML();
@@ -468,27 +490,38 @@ function render() {
 function compactText() {
   if (tab === "extra") return "Extra";
   if (tab === "history") return "History";
-  if (!OK) return "Workout";
+  if (!OK || LOGBAD) return "Workout";
   if (DATA.savedState) return "Saved";
   var date = mode === "ruck" ? ruckDate() : draftDate();
   return (mode === "ruck" ? "Ruck" : "Day " + mode) + " · " + fmtDate(date);
 }
 /* pinned bar: the open exercise and its next empty set, else the day and date */
 function compactHTML() {
-  var it = tab === "workout" && OK && !DATA.savedState && mode !== "ruck" && draft.open ? draft.items[draft.open] : null;
+  var it = tab === "workout" && OK && !LOGBAD && !DATA.savedState && mode !== "ruck" && draft.open ? draft.items[draft.open] : null;
   if (!it) return '<span class="cn">' + esc(compactText()) + '</span>';
   var rest = "";
   if (it.input !== "text") { var n = it.sets.length, i = it.sets.indexOf(""); rest = i < 0 ? " · " + n + " of " + n + " sets" : " · set " + (i + 1) + " of " + n; }
   return '<span class="cn">' + esc(it.name) + '</span><span class="cr">' + rest + '</span>';
 }
 function headerHTML() {
-  if (tab !== "workout" || !OK) return '<div class="hdr"><h1 id="bigTitle">' + (tab === "extra" ? "Extra" : tab === "history" ? "History" : "Workout") + '</h1></div>';
+  if (tab !== "workout" || !OK || LOGBAD) return '<div class="hdr"><h1 id="bigTitle">' + (tab === "extra" ? "Extra" : tab === "history" ? "History" : "Workout") + '</h1></div>';
   if (DATA.savedState) return '<div class="hdr"><h1 id="bigTitle">Workout</h1></div>';
   var date = mode === "ruck" ? ruckDate() : draftDate(), nu = nextUp();
   function seg(m, label) { return '<button data-act="mode" data-m="' + m + '" class="' + (mode === m ? "on" : "") + '">' + (m === nu ? '<span class="dot" aria-label="next up"></span>' : "") + label + '</button>'; }
   return '<div class="hdr"><div class="hrow"><h1 id="bigTitle">Workout</h1>'
     + '<label class="datepill"><span>' + esc(fmtDate(date)) + '</span><input type="date" id="dateIn" value="' + esc(date) + '" aria-label="Session date"></label></div>'
     + '<div class="seg" role="tablist">' + seg("A", "Day A") + seg("B", "Day B") + seg("ruck", "Ruck") + '</div></div>';
+}
+function badLogHTML() {
+  return '<div class="err"><b>Your saved log can’t be read, so the app has stopped to protect it.</b>'
+    + '<div>Nothing has been deleted or changed. Close the app fully and open it once more. If this message comes back:</div>'
+    + '<div style="margin-top:10px"><b style="display:inline">1.</b> Save the damaged log to Files. Claude may be able to repair it.</div>'
+    + '<div style="margin-top:6px"><b style="display:inline">2.</b> Restore your latest backup. The damaged log is kept on the phone too.</div></div>'
+    + '<button class="big" data-act="savebad">Save damaged log to Files</button>'
+    + '<button class="big ghost" data-act="restore">Restore from a backup file</button>'
+    + '<input type="file" id="restoreFile" accept=".json,application/json,text/plain" style="display:none">'
+    + '<button class="big ghost" data-act="startempty">Start with an empty log</button>'
+    + '<textarea class="area mono" id="iobox" style="display:none;margin-top:10px" readonly></textarea>';
 }
 function errorText() {
   return "Training Log error (app " + BUILD + ", programme " + (P && P.version ? P.version : "not loaded") + "):\n- " + PERR.join("\n- ");
@@ -682,6 +715,7 @@ function historyHTML() {
     + '<button class="big ghost" data-act="copybackup">Copy backup as text</button>'
     + '<textarea class="area mono" id="pastebox" style="margin-top:10px" placeholder="To restore from text: paste a backup here, then tap Restore from text"></textarea>'
     + '<button class="big ghost" data-act="restoretext">Restore from text</button>'
+    + (damagedText() ? '<button class="big ghost" data-act="savebad">Save damaged log to Files</button>' : "")
     + '<div class="hint">App ' + BUILD + ' · ' + esc(P ? P.version : "no programme") + '</div>'
     + '<div class="hint mono">' + esc(fitInfo) + '</div></details>';
   return h;
@@ -890,17 +924,17 @@ function copyNew() {
   copyText(buildText(nw), function () { DATA.exportedUpto = newMark; persist(); toast("Copied " + nw.length + " session" + (nw.length === 1 ? "" : "s")); render(); });
 }
 function markBackedUp() { DATA.lastBuild = BUILD; DATA.lastBackup = Date.now(); persist(); render(); }
-function backup() {
-  var json = JSON.stringify(DATA), name = "training-log-backup-" + todayISO() + ".json";
+function backup() { saveFile(JSON.stringify(DATA), "training-log-backup-" + todayISO() + ".json", "Backup", markBackedUp); }
+function saveFile(json, name, what, onOk) {
   try {
     var file = new File([json], name, { type: "application/json" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      navigator.share({ files: [file], title: name }).then(function () { markBackedUp(); toast("Backup saved"); }, function (e) { if (e && e.name !== "AbortError") toast("Backup didn’t complete — try Copy backup as text"); });
+      navigator.share({ files: [file], title: name }).then(function () { onOk(); toast(what + " saved"); }, function (e) { if (e && e.name !== "AbortError") toast(what + " didn’t complete" + (LOGBAD ? "" : " — try Copy backup as text")); });
       return;
     }
   } catch (e) {}
   var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([json], { type: "application/json" })); a.download = name;
-  document.body.appendChild(a); a.click(); a.remove(); markBackedUp(); toast("Backup downloaded");
+  document.body.appendChild(a); a.click(); a.remove(); onOk(); toast(what + " downloaded");
 }
 function mergeRestore(text) {
   var d; try { d = JSON.parse(text); } catch (e) { toast("That isn’t a backup file"); return; }
@@ -909,11 +943,12 @@ function mergeRestore(text) {
   var add = d.sessions.filter(function (s) { return s && s.id != null && !have[s.id]; });
   if (!add.length) { toast("Nothing new — every session in that backup is already here"); return; }
   if (!confirm("Add " + add.length + " session" + (add.length === 1 ? "" : "s") + " from this backup? Nothing already here will change.")) return;
-  var wasEmpty = DATA.sessions.length === 0, before = Object.assign({}, DATA);
+  var wasEmpty = DATA.sessions.length === 0, before = Object.assign({}, DATA), bad = LOGBAD;
+  if (bad && !setAside()) { alert("NOT RESTORED. The damaged log couldn’t be set aside, so it has been left as it was."); return; }
   DATA.sessions = DATA.sessions.concat(add).sort(function (a, b) { return a.id - b.id; });
   if (wasEmpty) { if (d.exportedUpto != null) DATA.exportedUpto = d.exportedUpto; if (d.bodyweight && !DATA.bodyweight) DATA.bodyweight = d.bodyweight; }
   if (DATA.exportedUpto == null) DATA.exportedUpto = DATA.sessions.reduce(function (m, s) { return s.id > m ? s.id : m; }, 0);
-  if (!persist()) { DATA = before; alert("NOT RESTORED. The phone refused to store the sessions, probably because storage is full. Nothing already here has changed."); return; }
+  if (!persist()) { DATA = before; if (bad) putBack(bad); alert("NOT RESTORED. The phone refused to store the sessions, probably because storage is full. Nothing already here has changed."); return; }
   render(); toast("Added " + add.length + " session" + (add.length === 1 ? "" : "s"));
 }
 
@@ -969,6 +1004,11 @@ $("view").addEventListener("click", function (e) {
     openHist = null; persist(); render(); toast("Deleted");
   }
   else if (a === "backup") backup();
+  else if (a === "savebad") saveFile(damagedText(), "training-log-damaged-" + todayISO() + ".txt", "Damaged log", function () {});
+  else if (a === "startempty") {
+    if (!confirm("Start with an empty log? Your history won’t show, but the damaged log is kept on the phone, under History, More.")) return;
+    if (setAside() && persist()) render(); else alert("Couldn’t start a new log. The damaged log is still on the phone.");
+  }
   else if (a === "restore") $("restoreFile").click();
   else if (a === "copyall") copyText(buildText(DATA.sessions), function () { toast("Copied full history"); });
   else if (a === "copyone") { var s1 = findSession(Number(b.getAttribute("data-id"))); if (s1) copyText(buildText([s1]), function () { toast("Copied " + sessTitle(s1) + ", " + fmtDate(s1.date)); }); }
